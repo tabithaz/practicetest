@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8080:8080"
+  tests:
+    image: maven:3.9-eclipse-temurin-21
+    profiles: ["test"]
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - maven-cache:/root/.m2
+    command: ["mvn", "-B", "test"]
+volumes:
+  maven-cache:
