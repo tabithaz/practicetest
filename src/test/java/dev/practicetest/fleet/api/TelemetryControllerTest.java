@@ -61,4 +61,32 @@ class TelemetryControllerTest {
                                 """))
                 .andExpect(status().isBadRequest());
     }
+    @Test
+    void validThenOlderAndInvalidMessagesPreserveState() throws Exception {
+        String body = """
+                {"vehicleId":"api-order","sequence":42,
+                 "observedAt":"2026-12-11T18:00:00Z",
+                 "latitude":34,"longitude":-118,"batteryPct":80}
+                """;
+        mvc.perform(post("/api/telemetry").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(true));
+        mvc.perform(post("/api/telemetry").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("42", "41")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(false))
+                .andExpect(jsonPath("$.latestSequence").value(42));
+        mvc.perform(post("/api/telemetry").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("42", "43").replace("80}", "101}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/vehicles/api-order"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sequence").value(42));
+    }
+
+    @Test
+    void rejectsMissingNumericFields() throws Exception {
+        mvc.perform(post("/api/telemetry").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"vehicleId":"missing-numeric","observedAt":"2026-12-11T18:00:00Z"}
+                    """))
+                .andExpect(status().isBadRequest());
+    }
 }
