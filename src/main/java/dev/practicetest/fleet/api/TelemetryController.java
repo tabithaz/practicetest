@@ -5,6 +5,7 @@ import dev.practicetest.fleet.model.IngestResult;
 import dev.practicetest.fleet.model.TelemetryMessage;
 import dev.practicetest.fleet.model.VehicleState;
 import dev.practicetest.fleet.service.FleetService;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -30,8 +31,7 @@ public class TelemetryController {
     }
 
     @PostMapping("/telemetry")
-    public IngestResult ingest(@RequestBody TelemetryMessage message) {
-        // TODO: Reject invalid payloads with HTTP 400.
+    public IngestResult ingest(@Valid @RequestBody TelemetryMessage message) {
         return service.ingest(message);
     }
 
