@@ -101,6 +101,26 @@ class FleetServiceTest {
         }
     }
 
+    @Test
+    void staleBoundaryAndDuplicateDoNotRefresh() {
+        MutableClock clock = new MutableClock(START);
+        FleetService service = new FleetService(clock);
+        service.ingest(message("unit-a", 10));
+        clock.advanceSeconds(30);
+        assertEquals(1, service.summary().online());
+        clock.advanceSeconds(1);
+        assertFalse(service.ingest(message("unit-a", 10)).accepted());
+        assertEquals(1, service.summary().stale());
+        service.ingest(message("unit-a", 11));
+        assertEquals(1, service.summary().online());
+    }
+
+    @Test
+    void emptyFleetHasZeroCounts() {
+        FleetService service = new FleetService(Clock.fixed(START, ZoneOffset.UTC));
+        assertEquals(new dev.practicetest.fleet.model.FleetSummary(0, 0, 0), service.summary());
+    }
+
     static class MutableClock extends Clock {
         private final AtomicReference<Instant> now;
         MutableClock(Instant start) { now = new AtomicReference<>(start); }
