@@ -108,10 +108,3 @@ Be able to explain what happens to a sequence stream `20, 22, 21`; why `Concurre
 The grading emphasis for this **practice** exercise is: correctness 40%, validation/failure modes 20%, testing 15%, design judgment 15%, delivery 10%. These are made-up mock weights, **not** Swarm Aero's real rubric.
 
 **This repository is a simulation, not the actual interview prompt.**
-
-
----
-
-## Additional practice: Command Queue (Exercise 2)
-
-A second, independent 120-minute mock assessment is available in [EXERCISE_2.md](EXERCISE_2.md). It adds a command-delivery queue with starter code, intentionally failing tests, idempotency, prioritization, acknowledgements and concurrency. The original fleet telemetry challenge remains unchanged. Start with the new exercise instructions and record decisions in [EXERCISE_2_DESIGN_NOTES.md](EXERCISE_2_DESIGN_NOTES.md).
