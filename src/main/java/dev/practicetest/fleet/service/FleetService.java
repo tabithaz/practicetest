@@ -7,6 +7,8 @@ import dev.practicetest.fleet.model.VehicleState;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Comparator;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -22,15 +24,21 @@ public class FleetService {
 
     public IngestResult ingest(TelemetryMessage message) {
         Instant now = clock.instant();
-        VehicleState incoming = new VehicleState(
-                message.vehicleId(), message.sequence(), message.observedAt(), now,
-                message.latitude(), message.longitude(), message.batteryPct());
-
-        // BUG: A delayed/duplicate message overwrites newer state.
-        // BUG: Concurrent read-then-write logic would also be unsafe.
-        // TODO: Make comparison + update atomic per vehicle.
-        latest.put(message.vehicleId(), incoming);
-        return new IngestResult(true, "accepted", incoming.sequence());
+        AtomicReference<IngestResult> result = new AtomicReference<>();
+        latest.compute(message.vehicleId(), (id, previous) -> {
+            if (previous != null && message.sequence() <= previous.sequence()) {
+                result.set(new IngestResult(false, "duplicate_or_out_of_order", previous.sequence()));
+                return previous;
+            }
+            Instant received = previous != null && previous.lastReceivedAt().isAfter(now)
+                    ? previous.lastReceivedAt() : now;
+            VehicleState incoming = new VehicleState(id, message.sequence(),
+                    message.observedAt(), received, message.latitude(),
+                    message.longitude(), message.batteryPct());
+            result.set(new IngestResult(true, "accepted", incoming.sequence()));
+            return incoming;
+        });
+        return result.get();
     }
 
     public Optional<VehicleState> getVehicle(String vehicleId) {
@@ -38,11 +46,15 @@ public class FleetService {
     }
 
     public List<VehicleState> listVehicles() {
-        return List.copyOf(latest.values());
+        return latest.values().stream()
+                .sorted(Comparator.comparing(VehicleState::vehicleId)).toList();
     }
 
     public FleetSummary summary() {
-        // TODO: Compute counts with server receipt time and a 30-second threshold.
-        return new FleetSummary(latest.size(), 0, 0);
+        Instant cutoff = clock.instant().minusSeconds(30);
+        List<VehicleState> snapshot = listVehicles();
+        int online = (int) snapshot.stream()
+                .filter(state -> !state.lastReceivedAt().isBefore(cutoff)).count();
+        return new FleetSummary(snapshot.size(), online, snapshot.size() - online);
     }
 }
